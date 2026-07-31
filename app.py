@@ -1,6 +1,16 @@
+import datetime
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import check_password_hash
-from database.db import get_db, init_db, seed_db, create_user, get_user_by_email
+from database.db import (
+    get_db,
+    init_db,
+    seed_db,
+    create_user,
+    get_user_by_email,
+    get_user_by_id,
+    get_expenses_by_user,
+    get_category_totals_by_user,
+)
 
 app = Flask(__name__)
 app.secret_key = "dev-secret-key-change-in-production"
@@ -54,7 +64,7 @@ def login():
         user = get_user_by_email(email)
         if user and check_password_hash(user["password_hash"], password):
             session["user_id"] = user["id"]
-            return redirect(url_for("landing"))
+            return redirect(url_for("profile"))
 
         return render_template("login.html", error="Invalid email or password")
 
@@ -87,32 +97,49 @@ def profile():
     if not session.get("user_id"):
         return redirect(url_for("login"))
 
+    user_row = get_user_by_id(session["user_id"])
+    if user_row is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    created_at = datetime.datetime.strptime(user_row["created_at"], "%Y-%m-%d %H:%M:%S")
+    initials = "".join(part[0] for part in user_row["name"].split()[:2]).upper()
+
     user = {
-        "name": "Nitish Singh",
-        "email": "nitish@example.com",
-        "initials": "NS",
-        "member_since": "January 2025",
+        "name": user_row["name"],
+        "email": user_row["email"],
+        "initials": initials or "?",
+        "member_since": created_at.strftime("%B %Y"),
     }
 
-    stats = {
-        "total_spent": 284.49,
-        "transaction_count": 8,
-        "top_category": "Food",
-    }
-
+    expense_rows = get_expenses_by_user(session["user_id"])
     transactions = [
-        {"date": "2026-07-20", "description": "Lunch with friends", "category": "Food", "amount": 18.25},
-        {"date": "2026-07-17", "description": "Miscellaneous", "category": "Other", "amount": 10.00},
-        {"date": "2026-07-14", "description": "New shoes", "category": "Shopping", "amount": 60.75},
-        {"date": "2026-07-11", "description": "Movie tickets", "category": "Entertainment", "amount": 22.99},
-        {"date": "2026-07-08", "description": "Pharmacy", "category": "Health", "amount": 40.00},
+        {
+            "date": row["date"],
+            "description": row["description"],
+            "category": row["category"],
+            "amount": row["amount"],
+        }
+        for row in expense_rows[:5]
     ]
 
+    total_spent = sum(row["amount"] for row in expense_rows)
+    category_rows = get_category_totals_by_user(session["user_id"])
+    top_category = category_rows[0]["category"] if category_rows else "—"
+
+    stats = {
+        "total_spent": total_spent,
+        "transaction_count": len(expense_rows),
+        "top_category": top_category,
+    }
+
     categories = [
-        {"name": "Food", "total": 50.75, "percentage": 60},
-        {"name": "Shopping", "total": 60.75, "percentage": 45},
-        {"name": "Bills", "total": 85.00, "percentage": 35},
-        {"name": "Entertainment", "total": 22.99, "percentage": 20},
+        {
+            "name": row["category"],
+            "total": row["total"],
+            "percentage": round((row["total"] / total_spent) * 100) if total_spent else 0,
+        }
+        for row in category_rows
     ]
 
     return render_template(
