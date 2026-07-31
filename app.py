@@ -84,7 +84,44 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    return "Profile page — coming in Step 4"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    user = {
+        "name": "Nitish Singh",
+        "email": "nitish@example.com",
+        "initials": "NS",
+        "member_since": "January 2025",
+    }
+
+    stats = {
+        "total_spent": 284.49,
+        "transaction_count": 8,
+        "top_category": "Food",
+    }
+
+    transactions = [
+        {"date": "2026-07-20", "description": "Lunch with friends", "category": "Food", "amount": 18.25},
+        {"date": "2026-07-17", "description": "Miscellaneous", "category": "Other", "amount": 10.00},
+        {"date": "2026-07-14", "description": "New shoes", "category": "Shopping", "amount": 60.75},
+        {"date": "2026-07-11", "description": "Movie tickets", "category": "Entertainment", "amount": 22.99},
+        {"date": "2026-07-08", "description": "Pharmacy", "category": "Health", "amount": 40.00},
+    ]
+
+    categories = [
+        {"name": "Food", "total": 50.75, "percentage": 60},
+        {"name": "Shopping", "total": 60.75, "percentage": 45},
+        {"name": "Bills", "total": 85.00, "percentage": 35},
+        {"name": "Entertainment", "total": 22.99, "percentage": 20},
+    ]
+
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=stats,
+        transactions=transactions,
+        categories=categories,
+    )
 
 
 @app.route("/expenses/add")
