@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Profile — Spendly{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+{% endblock %}
+
+{% block content %}
+
+<section class="profile-section">
+    <div class="profile-inner">
+
+        <div class="profile-card">
+            <div class="profile-avatar">{{ user.initials }}</div>
+            <div class="profile-card-info">
+                <h1 class="profile-name">{{ user.name }}</h1>
+                <p class="profile-email">{{ user.email }}</p>
+                <p class="profile-since">Member since {{ user.member_since }}</p>
+            </div>
+        </div>
+
+        <div class="profile-stats">
+            <div class="profile-stat-card">
+                <span class="profile-stat-label">Total spent</span>
+                <span class="profile-stat-value">${{ "%.2f"|format(stats.total_spent) }}</span>
+            </div>
+            <div class="profile-stat-card">
+                <span class="profile-stat-label">Transactions</span>
+                <span class="profile-stat-value">{{ stats.transaction_count }}</span>
+            </div>
+            <div class="profile-stat-card">
+                <span class="profile-stat-label">Top category</span>
+                <span class="profile-stat-value">{{ stats.top_category }}</span>
+            </div>
+        </div>
+
+        <div class="profile-panel">
+            <h2 class="profile-panel-title">Recent transactions</h2>
+            <table class="profile-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th class="profile-table-amount">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in transactions %}
+                    <tr>
+                        <td>{{ tx.date }}</td>
+                        <td>{{ tx.description }}</td>
+                        <td><span class="profile-badge">{{ tx.category }}</span></td>
+                        <td class="profile-table-amount">${{ "%.2f"|format(tx.amount) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="profile-panel">
+            <h2 class="profile-panel-title">Category breakdown</h2>
+            <div class="profile-categories">
+                {% for cat in categories %}
+                <div class="profile-cat-row">
+                    <span class="profile-cat-name">{{ cat.name }}</span>
+                    <div class="profile-cat-track">
+                        <div class="profile-cat-fill profile-cat-fill-{{ (cat.percentage // 5) * 5 }}"></div>
+                    </div>
+                    <span class="profile-cat-amt">${{ "%.2f"|format(cat.total) }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+    </div>
+</section>
+
+{% endblock %}

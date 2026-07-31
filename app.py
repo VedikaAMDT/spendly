@@ -1,6 +1,16 @@
+import datetime
 from flask import Flask, render_template, request, redirect, url_for, session
 from werkzeug.security import check_password_hash
-from database.db import get_db, init_db, seed_db, create_user, get_user_by_email
+from database.db import (
+    get_db,
+    init_db,
+    seed_db,
+    create_user,
+    get_user_by_email,
+    get_user_by_id,
+    get_expenses_by_user,
+    get_category_totals_by_user,
+)
 
 app = Flask(__name__)
 app.secret_key = "dev-secret-key-change-in-production"
@@ -54,7 +64,7 @@ def login():
         user = get_user_by_email(email)
         if user and check_password_hash(user["password_hash"], password):
             session["user_id"] = user["id"]
-            return redirect(url_for("landing"))
+            return redirect(url_for("profile"))
 
         return render_template("login.html", error="Invalid email or password")
 
@@ -84,7 +94,61 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    return "Profile page — coming in Step 4"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    user_row = get_user_by_id(session["user_id"])
+    if user_row is None:
+        session.clear()
+        return redirect(url_for("login"))
+
+    created_at = datetime.datetime.strptime(user_row["created_at"], "%Y-%m-%d %H:%M:%S")
+    initials = "".join(part[0] for part in user_row["name"].split()[:2]).upper()
+
+    user = {
+        "name": user_row["name"],
+        "email": user_row["email"],
+        "initials": initials or "?",
+        "member_since": created_at.strftime("%B %Y"),
+    }
+
+    expense_rows = get_expenses_by_user(session["user_id"])
+    transactions = [
+        {
+            "date": row["date"],
+            "description": row["description"],
+            "category": row["category"],
+            "amount": row["amount"],
+        }
+        for row in expense_rows[:5]
+    ]
+
+    total_spent = sum(row["amount"] for row in expense_rows)
+    category_rows = get_category_totals_by_user(session["user_id"])
+    top_category = category_rows[0]["category"] if category_rows else "—"
+
+    stats = {
+        "total_spent": total_spent,
+        "transaction_count": len(expense_rows),
+        "top_category": top_category,
+    }
+
+    categories = [
+        {
+            "name": row["category"],
+            "total": row["total"],
+            "percentage": round((row["total"] / total_spent) * 100) if total_spent else 0,
+        }
+        for row in category_rows
+    ]
+
+    return render_template(
+        "profile.html",
+        user=user,
+        stats=stats,
+        transactions=transactions,
+        categories=categories,
+    )
 
 
 @app.route("/expenses/add")
